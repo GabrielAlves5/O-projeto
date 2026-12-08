@@ -1,8 +1,5 @@
-PROJETO DE JAVASCRIPT DO GRUPO:
+PROJETO DE ferias sobre implementação/criação de API
 ------------------
-| DAVI           |
-| DANILO         |
 | GABRIEL ALVES  |
-| GUSTAVO REIS   |
+| JOÃO CARREGA   |
 ------------------
-https://davii75.github.io/Projeto_JavaScript/
