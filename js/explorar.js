@@ -1,31 +1,43 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const resultsGrid = document.getElementById('explorar-results');
   const resultsTitle = document.getElementById('explorar-results-title');
+  const searchInput = document.getElementById('explorar-search');
+
+  const typeMap = { serie: 'Série', filme: 'Filme', doc: 'Documentário', anime: 'Anime' };
+
   let activeGenre = null;
-  let catalog = [];
+  let catalog = [];          // catálogo base (local + TMDB)
+  let searchPool = null;     // resultados da busca na API (null = sem busca ativa)
+  let searchQuery = '';
 
   await loadCatalog();
-  renderAllGenres();
+  refresh();
   setupGenreCards();
+  setupSearch();
   setupFavList();
+  setupModalEvents();
 
   async function loadCatalog() {
     if (typeof StreamFlixAPI !== 'undefined') {
       catalog = await StreamFlixAPI.getFullCatalog();
-
-      // Remove conteúdos sem imagem
-      catalog = catalog.filter(item => item.thumb && item.thumb.trim() !== "");
     } else {
-      catalog = AppState.getCatalog().filter(item => item.thumb && item.thumb.trim() !== "");
+      catalog = AppState.getCatalog();
     }
 
+    // Remove conteúdos sem imagem
+    catalog = catalog.filter(item => item.thumb && item.thumb.trim() !== '');
     window.streamflixCatalog = catalog;
   }
 
   function findContentById(id) {
-    return catalog.find(item => Number(item.id) === Number(id));
+    const n = Number(id);
+    return (searchPool ?? []).find(i => Number(i.id) === n)
+      ?? catalog.find(i => Number(i.id) === n)
+      ?? AppState.getFavorites().find(i => Number(i.id) === n)
+      ?? null;
   }
 
+  /* ---------- Gêneros ---------- */
   function setupGenreCards() {
     document.querySelectorAll('.genre-card').forEach(card => {
       card.addEventListener('click', () => {
@@ -36,29 +48,79 @@ document.addEventListener('DOMContentLoaded', async () => {
           c.style.outline = c.dataset.genre === activeGenre ? '2px solid var(--accent)' : ''
         );
 
-        filterByGenre(activeGenre);
+        refresh();
       });
     });
   }
 
-  function filterByGenre(genre) {
-    const items = genre ? catalog.filter(c =>
-      c.genre.toLowerCase() === genre.toLowerCase() ||
-      c.type.toLowerCase() === genre.toLowerCase()
-    ) : catalog;
+  /* ---------- Busca (mesma lógica da antiga página Em Alta) ---------- */
+  function setupSearch() {
+    if (!searchInput) return;
+    let debounceTimer;
 
-    resultsTitle.textContent = genre ? `Gênero: ${genre}` : 'Todo o Catálogo';
-    renderResults(items);
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+
+      debounceTimer = setTimeout(async () => {
+        searchQuery = searchInput.value.trim();
+
+        // A partir de 3 letras, também consulta a TMDB (filmes e séries).
+        if (searchQuery.length >= 3 && typeof StreamFlixAPI !== 'undefined' && StreamFlixAPI.hasApiKey()) {
+          const apiResults = await StreamFlixAPI.searchMulti(searchQuery);
+
+          // O usuário pode ter continuado digitando durante a requisição.
+          if (searchInput.value.trim() !== searchQuery) return;
+
+          searchPool = apiResults;
+        } else {
+          searchPool = null;
+        }
+
+        refresh();
+      }, 350);
+    });
   }
 
-  function renderAllGenres() {
-    filterByGenre(null);
+  // Une catálogo + resultados da API, aplica busca por texto e filtro de gênero.
+  function getVisibleItems() {
+    let items = catalog;
+
+    if (searchQuery) {
+      const unique = new Map();
+      [...catalog, ...(searchPool ?? [])].forEach(item => unique.set(item.id, item));
+      items = Array.from(unique.values());
+
+      const q = searchQuery.toLowerCase();
+      items = items.filter(c =>
+        c.title.toLowerCase().includes(q) ||
+        (c.genre || '').toLowerCase().includes(q)
+      );
+    }
+
+    if (activeGenre) {
+      const g = activeGenre.toLowerCase();
+      items = items.filter(c =>
+        (c.genre || '').toLowerCase() === g || (c.type || '').toLowerCase() === g
+      );
+    }
+
+    return items;
+  }
+
+  function refresh() {
+    const parts = [];
+    if (searchQuery) parts.push(`Busca: “${searchQuery}”`);
+    if (activeGenre) parts.push(`Gênero: ${activeGenre}`);
+    resultsTitle.textContent = parts.length ? parts.join(' · ') : 'Todo o Catálogo';
+
+    renderResults(getVisibleItems());
   }
 
   function renderResults(items) {
     if (!items.length) {
       resultsGrid.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
           <p>Nenhum conteúdo encontrado.</p>
         </div>
       `;
@@ -66,20 +128,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     resultsGrid.innerHTML = items.map(item => UI.renderCard(item)).join('');
-
-    resultsGrid.querySelectorAll('.card').forEach(card => {
-      card.addEventListener('click', () => {
-        const id = Number(card.dataset.id);
-        const item = findContentById(id);
-        if (item) openContentModal(item);
-      });
-    });
   }
 
+  // Um único listener cobre os cards do catálogo e da Minha Lista.
+  document.querySelector('.explorar-page')?.addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const item = findContentById(card.dataset.id);
+    if (item) openContentModal(item);
+  });
+
+  /* ---------- Modal ---------- */
   function openContentModal(item) {
     const overlay = document.getElementById('content-modal');
     const isFav = AppState.isFavorite(item.id);
-    const typeMap = { serie: 'Série', filme: 'Filme', doc: 'Documentário', anime: 'Anime' };
 
     overlay.querySelector('#modal-title').textContent = item.title;
     overlay.querySelector('#modal-type').textContent =
@@ -93,60 +155,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     overlay.querySelector('#modal-desc').textContent = item.desc;
 
     const watchBtn = overlay.querySelector('#modal-watch-btn');
-    if (watchBtn) {
-      watchBtn.onclick = () => {
-        PomfyPlayer.open(item);
-      };
-    }
+    watchBtn.textContent = StreamPlayer.watchLabel(item);
+    watchBtn.onclick = () => {
+      overlay.classList.remove('open');
+      StreamPlayer.open(item);
+    };
 
     const favBtn = overlay.querySelector('#modal-fav-btn');
     favBtn.textContent = isFav ? '♥ Nos Favoritos' : '+ Adicionar';
-    favBtn.dataset.id = item.id;
 
-  favBtn.onclick = () => {
-  const user = AppState.getUser();
+    favBtn.onclick = () => {
+      const now = AppState.toggleFavorite(item);
+      favBtn.textContent = now ? '♥ Nos Favoritos' : '+ Adicionar';
 
-  if (!user) {
-    UI.showToast('Faça login para adicionar aos favoritos.', 'error');
+      UI.showToast(
+        now ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.',
+        now ? 'success' : 'info'
+      );
 
-    setTimeout(() => {
-      window.location.href = 'login.html';
-    }, 900);
-
-    return;
-  }
-
-  const now = AppState.toggleFavorite(item.id);
-  favBtn.textContent = now ? '♥ Nos Favoritos' : '+ Adicionar';
-
-  UI.showToast(
-    now ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.',
-    now ? 'success' : 'info'
-  );
-
-  setupFavList();
-};
+      setupFavList();
+    };
 
     overlay.classList.add('open');
   }
 
-  document.getElementById('modal-close')?.addEventListener('click', () => {
-    document.getElementById('content-modal').classList.remove('open');
-  });
+  function setupModalEvents() {
+    const overlay = document.getElementById('content-modal');
+    const close = () => overlay.classList.remove('open');
 
-  document.getElementById('content-modal')?.addEventListener('click', (e) => {
-    if (e.target === document.getElementById('content-modal')) {
-      document.getElementById('content-modal').classList.remove('open');
-    }
-  });
+    document.getElementById('modal-close')?.addEventListener('click', close);
+    overlay?.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && overlay.classList.contains('open')) close();
+    });
+  }
 
+  /* ---------- Minha Lista ---------- */
   function setupFavList() {
     const favSection = document.getElementById('fav-section');
     const favGrid = document.getElementById('fav-grid');
     if (!favSection || !favGrid) return;
 
-    const favIds = AppState.getFavorites();
-    const favItems = favIds.map(id => findContentById(id)).filter(Boolean);
+    // Favoritos guardam o item completo, então aparecem mesmo fora do catálogo carregado.
+    const favItems = AppState.getFavorites();
 
     if (!favItems.length) {
       favSection.classList.add('hidden');
@@ -155,13 +206,5 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     favSection.classList.remove('hidden');
     favGrid.innerHTML = favItems.map(item => UI.renderCard(item)).join('');
-
-    favGrid.querySelectorAll('.card').forEach(card => {
-      card.addEventListener('click', () => {
-        const id = Number(card.dataset.id);
-        const item = findContentById(id);
-        if (item) openContentModal(item);
-      });
-    });
   }
 });

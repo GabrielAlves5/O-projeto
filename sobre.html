@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StreamFlix — Sobre</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme.js"></script>
+  <script>try{if(!localStorage.getItem("streamflix_user"))location.replace("login.html")}catch(e){}</script>
 </head>
 <body>
 
@@ -13,7 +15,7 @@
   <div class="nav-links">
     <a href="index.html">Início</a>
     <a href="explorar.html">Explorar</a>
-    <a href="trending.html">Em Alta</a>
+    <a href="perfil.html">Perfil</a>
     <a href="sobre.html">Sobre</a>
   </div>
   <div class="nav-right" id="nav-right"></div>
@@ -58,14 +60,14 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
         <h3>Autenticação</h3>
-        <p>Sistema de login diferenciado entre usuário comum e administrador, com controle de acesso às funcionalidades.</p>
+        <p>Login obrigatório com contas locais (e-mail e senha opcionais) e acesso de administrador ao painel do catálogo.</p>
       </div>
       <div class="about-card">
         <div class="about-card-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
         </div>
         <h3>Manipulação de DOM</h3>
-        <p>Demonstração completa de traversal, inserção, alteração, remoção e leitura de elementos no DOM.</p>
+        <p>Criação, alteração, remoção e leitura de elementos no DOM: carrosséis, modais, busca e seletor de episódios.</p>
       </div>
       <div class="about-card">
         <div class="about-card-icon">
@@ -111,11 +113,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('stat-rating').textContent = avgRating;
 
   const pages = [
-    { href: 'index.html',    icon: '🏠', name: 'Início',           desc: 'Página principal com hero e carrosséis de conteúdo' },
-    { href: 'explorar.html', icon: '🔍', name: 'Explorar',          desc: 'Navegação por gêneros e lista de favoritos' },
-    { href: 'trending.html', icon: '📈', name: 'Em Alta',           desc: 'Ranking com busca, filtros e traversal do DOM' },
-    { href: 'login.html',    icon: '🔐', name: 'Login',             desc: 'Autenticação de administrador e usuário demo' },
-    { href: 'config.html',   icon: '⚙',  name: 'Configurações',     desc: 'Painel admin com CRUD completo do catálogo e demo DOM' },
+    { href: 'index.html',    icon: '🏠', name: 'Início',           desc: 'Hero, continuar assistindo, minha lista e conteúdos em alta' },
+    { href: 'explorar.html', icon: '🔍', name: 'Explorar',          desc: 'Busca, navegação por gêneros e lista de favoritos' },
+    { href: 'perfil.html',   icon: '🎨', name: 'Perfil',            desc: 'Troca de nome e cores do site, salvas localmente' },
+    { href: 'login.html',    icon: '🔐', name: 'Login',             desc: 'Login obrigatório e criação de conta local' },
+    { href: 'config.html',   icon: '⚙',  name: 'Configurações',     desc: 'Painel admin com CRUD completo do catálogo' },
     { href: 'sobre.html',    icon: '📖', name: 'Sobre',             desc: 'Esta página — informações sobre o projeto' },
   ];
 

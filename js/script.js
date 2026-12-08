@@ -1,6 +1,13 @@
+/*
+  Página inicial:
+   - Hero com destaque
+   - Continuar Assistindo  -> histórico real do usuário logado (player grava ao abrir)
+   - Minha Lista           -> favoritos do usuário logado
+   - Em Alta               -> tendências da semana (TMDB)
+*/
 
-
-let streamflixCatalog = [];
+let streamflixCatalog = [];   // destaque local + tendências
+let trendingItems = [];
 
 const typeMap = {
   serie: 'Série',
@@ -10,35 +17,48 @@ const typeMap = {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadCatalog();
-  renderHero();
-  renderContinueWatching();
-  renderSeries();
-  renderFilmes();
-  renderAnimes();
+  setupCarousels();
   setupCardClicks();
   setupModalEvents();
+
+  // Favoritos e histórico já existem localmente: renderiza na hora, sem esperar a API.
+  renderContinueWatching();
+  renderFavorites();
+
+  await loadCatalog();
+  renderHero();
+  renderTrending();
+
+  // Mantém os carrosséis atualizados quando o usuário assiste algo ou favorita.
+  document.addEventListener('streamflix:history', renderContinueWatching);
 });
 
 async function loadCatalog() {
-  if (typeof StreamFlixAPI !== 'undefined') {
-    streamflixCatalog = (await StreamFlixAPI.getFullCatalog())
-  .filter(item => item.thumb && item.thumb.trim() !== "");
+  const local = AppState.getCatalog().filter(item => item.thumb && item.thumb.trim() !== '');
+  let trending = [];
 
+  if (typeof StreamFlixAPI !== 'undefined') {
+    trending = await StreamFlixAPI.getTrending(20);
     if (!StreamFlixAPI.hasApiKey()) {
       UI.showToast('Adicione sua chave TMDB no arquivo api.js.', 'info');
     }
-  } else {
-    streamflixCatalog = AppState.getCatalog();
   }
 
+  trendingItems = trending;
+  streamflixCatalog = [...local, ...trending];
   window.streamflixCatalog = streamflixCatalog;
 }
 
+// Procura em tudo que pode estar na tela: tendências, favoritos e histórico.
 function findContentById(id) {
-  return streamflixCatalog.find(item => Number(item.id) === Number(id));
+  const n = Number(id);
+  return streamflixCatalog.find(i => Number(i.id) === n)
+    ?? AppState.getFavorites().find(i => Number(i.id) === n)
+    ?? AppState.getHistory().map(h => h.item).find(i => Number(i.id) === n)
+    ?? null;
 }
 
+/* ---------- Hero ---------- */
 function getFeaturedContent() {
   const localFeatured = streamflixCatalog.find(item => item.featured && item.source !== 'tmdb');
   if (localFeatured) return localFeatured;
@@ -65,110 +85,87 @@ function renderHero() {
     ? `${typeMap[featured.type] ?? featured.type} · TMDB`
     : typeMap[featured.type] ?? featured.type;
 
-  if (featured.thumb) {
-    heroBg.style.backgroundImage = `url(${featured.thumb})`;
-  }
+  const bg = featured.backdrop || featured.thumb;
+  if (bg) heroBg.style.backgroundImage = `url(${bg})`;
 
   document.getElementById('hero-play').addEventListener('click', () => {
-    PomfyPlayer.open(featured);
+    StreamPlayer.open(featured);
   });
 
   const favBtn = document.getElementById('hero-fav');
+  favBtn.textContent = AppState.isFavorite(featured.id) ? '♥ Favoritado' : '+ Lista';
 
-favBtn.addEventListener('click', function() {
-  const user = AppState.getUser();
-
-  if (!user) {
-    UI.showToast('Faça login para adicionar aos favoritos.', 'error');
-
-    setTimeout(() => {
-      window.location.href = 'login.html';
-    }, 1000);
-
-    return;
-  }
-
-  const isFav = AppState.toggleFavorite(featured.id);
-
-  this.textContent = isFav ? '♥ Favoritado' : '+ Lista';
-
-  UI.showToast(
-    isFav ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.',
-    isFav ? 'success' : 'info'
-  );
-});
-
-  if (AppState.isFavorite(featured.id)) {
-    favBtn.textContent = '♥ Favoritado';
-  }
+  favBtn.addEventListener('click', function () {
+    const isFav = AppState.toggleFavorite(featured);
+    this.textContent = isFav ? '♥ Favoritado' : '+ Lista';
+    UI.showToast(isFav ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.', isFav ? 'success' : 'info');
+    renderFavorites();
+  });
 }
 
+/* ---------- Carrosséis ---------- */
 function renderContinueWatching() {
-  const slice = streamflixCatalog.slice(0, 8);
   const row = document.getElementById('continue-row');
   if (!row) return;
 
-  if (!slice.length) {
-    row.closest('.section').classList.add('hidden');
+  const history = AppState.getHistory();
+
+  if (!history.length) {
+    row.innerHTML = `<p class="row-empty">Você ainda não começou a assistir nada. Escolha algo em <strong>Em Alta</strong> ou em <a href="explorar.html">Explorar</a>.</p>`;
     return;
   }
 
-  row.innerHTML = slice.map(item => UI.renderCard(item)).join('');
+  row.innerHTML = history.map(({ item, season, episode }) => {
+    const extra = item.type === 'serie' && season && episode ? `T${season} · E${episode}` : null;
+    return UI.renderCard(item, null, extra);
+  }).join('');
 }
 
-function renderSeries() {
-  const series = streamflixCatalog.filter(item => item.type === 'serie').slice(0, 12);
-  const row = document.getElementById('series-row');
+function renderFavorites() {
+  const row = document.getElementById('favorites-row');
   if (!row) return;
 
-  if (!series.length) {
-    row.closest('.section').classList.add('hidden');
+  const favs = AppState.getFavorites();
+
+  if (!favs.length) {
+    row.innerHTML = `<p class="row-empty">Sua lista está vazia. Abra um título e toque em <strong>+ Adicionar</strong> para guardá-lo aqui.</p>`;
     return;
   }
 
-  row.innerHTML = series.map(item => UI.renderCard(item)).join('');
+  row.innerHTML = favs.map(item => UI.renderCard(item)).join('');
 }
 
-function renderFilmes() {
-  const filmes = streamflixCatalog.filter(item => item.type === 'filme').slice(0, 12);
-  const row = document.getElementById('filmes-row');
+function renderTrending() {
+  const row = document.getElementById('trending-row');
   if (!row) return;
 
-  if (!filmes.length) {
-    row.closest('.section').classList.add('hidden');
+  if (!trendingItems.length) {
+    row.innerHTML = `<p class="row-empty">Não foi possível carregar os conteúdos em alta agora. Verifique sua chave TMDB e a conexão.</p>`;
     return;
   }
 
-  row.innerHTML = filmes.map(item => UI.renderCard(item)).join('');
+  row.innerHTML = trendingItems.map((item, i) => UI.renderCard(item, i + 1)).join('');
 }
 
-function renderAnimes() {
-  const animes = streamflixCatalog
-    .filter(item => item.type === 'anime' || item.type === 'doc' || item.genre === 'Anime' || item.genre === 'Documentário')
-    .slice(0, 12);
+// Botões ‹ › de cada carrossel rolam a fileira de cards.
+function setupCarousels() {
+  document.querySelectorAll('.carousel').forEach(carousel => {
+    const row = carousel.querySelector('.cards-row');
+    const scrollBy = (dir) => row.scrollBy({ left: dir * Math.max(240, row.clientWidth * 0.8), behavior: 'smooth' });
 
-  const row = document.getElementById('extras-row');
-  if (!row) return;
-
-  if (!animes.length) {
-    row.closest('.section').classList.add('hidden');
-    return;
-  }
-
-  row.innerHTML = animes.map(item => UI.renderCard(item)).join('');
+    carousel.querySelector('.carousel-btn.prev')?.addEventListener('click', () => scrollBy(-1));
+    carousel.querySelector('.carousel-btn.next')?.addEventListener('click', () => scrollBy(1));
+  });
 }
 
+/* ---------- Modal de detalhes ---------- */
 function setupCardClicks() {
   document.addEventListener('click', (e) => {
     const card = e.target.closest('.card');
     if (!card) return;
 
-    const id = Number(card.dataset.id);
-    const item = findContentById(id);
-
-    if (item) {
-      openContentModal(item);
-    }
+    const item = findContentById(card.dataset.id);
+    if (item) openContentModal(item);
   });
 }
 
@@ -176,7 +173,6 @@ function openContentModal(item) {
   const overlay = document.getElementById('content-modal');
   if (!overlay) return;
 
-  const isFav = AppState.isFavorite(item.id);
   const modalTitle = overlay.querySelector('#modal-title');
   const modalType = overlay.querySelector('#modal-type');
   const modalYear = overlay.querySelector('#modal-year');
@@ -198,34 +194,21 @@ function openContentModal(item) {
   if (modalDesc) modalDesc.textContent = item.desc || 'Sem descrição disponível.';
 
   if (watchBtn) {
+    watchBtn.textContent = StreamPlayer.watchLabel(item);
     watchBtn.onclick = () => {
-      PomfyPlayer.open(item);
+      overlay.classList.remove('open');
+      StreamPlayer.open(item);
     };
   }
 
   if (favBtn) {
-    favBtn.textContent = isFav ? '♥ Nos Favoritos' : '+ Adicionar';
+    favBtn.textContent = AppState.isFavorite(item.id) ? '♥ Nos Favoritos' : '+ Adicionar';
 
     favBtn.onclick = () => {
-      const user = AppState.getUser();
-
-      if (!user) {
-        UI.showToast('Faça login para adicionar aos favoritos.', 'error');
-
-        setTimeout(() => {
-          window.location.href = 'login.html';
-        }, 1000);
-
-        return;
-      }
-
-      const now = AppState.toggleFavorite(item.id);
+      const now = AppState.toggleFavorite(item);
       favBtn.textContent = now ? '♥ Nos Favoritos' : '+ Adicionar';
-
-      UI.showToast(
-        now ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.',
-        now ? 'success' : 'info'
-      );
+      UI.showToast(now ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.', now ? 'success' : 'info');
+      renderFavorites();
     };
   }
 
@@ -238,19 +221,11 @@ function setupModalEvents() {
 
   if (!overlay) return;
 
-  const closeModal = () => {
-    overlay.classList.remove('open');
-  };
+  const closeModal = () => overlay.classList.remove('open');
 
   closeBtn?.addEventListener('click', closeModal);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeModal();
-  });
-
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.classList.contains('open')) {
-      closeModal();
-    }
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
   });
 }

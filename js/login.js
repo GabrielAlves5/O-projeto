@@ -1,82 +1,164 @@
-document.addEventListener('DOMContentLoaded', () => {
-  if (AppState.isAdmin()) {
-    window.location.href = 'index.html';
+/*
+  Login obrigatório com contas locais (salvas no localStorage deste navegador).
+  - Criar conta: só o nome é obrigatório; e-mail e senha são opcionais.
+  - Entrar: por nome ou e-mail; a senha só é pedida se a conta tiver uma.
+*/
+document.addEventListener('DOMContentLoaded', async () => {
+  // Já está logado? Vai direto para o início.
+  if (AppState.getUser()) {
+    window.location.replace('index.html');
     return;
   }
 
-  const form = document.getElementById('login-form');
-  const emailInput = document.getElementById('login-email');
-  const passInput = document.getElementById('login-pass');
-  const errEl = document.getElementById('login-error');
-  const submitBtn = document.getElementById('login-submit');
-  const toggleBtn = document.getElementById('toggle-pass');
+  await AppState.ensureSeedAccounts();
 
-  const ADMIN = { email: 'admin@streamflix.com', password: 'admin123', name: 'Admin', role: 'admin' };
-  const DEMO  = { email: 'demo@streamflix.com',  password: 'demo123',  name: 'Usuário Demo', role: 'user' };
+  const $ = (id) => document.getElementById(id);
 
+  const loginForm = $('login-form');
+  const signupForm = $('signup-form');
+  const idInput = $('login-id');
+  const passInput = $('login-pass');
+  const loginError = $('login-error');
+  const loginBtn = $('login-submit');
+  const toggleBtn = $('toggle-pass');
+
+  const nameInput = $('signup-name');
+  const emailInput = $('signup-email');
+  const signupPass = $('signup-pass');
+  const signupError = $('signup-error');
+  const signupBtn = $('signup-submit');
+
+  const showError = (el, msg) => { el.textContent = msg; el.classList.remove('hidden'); };
+  const hideError = (el) => el.classList.add('hidden');
+
+  /* ----- abas ----- */
+  const setTab = (tab) => {
+    const isLogin = tab === 'login';
+    loginForm.classList.toggle('hidden', !isLogin);
+    signupForm.classList.toggle('hidden', isLogin);
+    $('tab-login').classList.toggle('active', isLogin);
+    $('tab-signup').classList.toggle('active', !isLogin);
+    hideError(loginError);
+    hideError(signupError);
+    (isLogin ? idInput : nameInput).focus();
+  };
+
+  document.querySelectorAll('.auth-tab').forEach(btn =>
+    btn.addEventListener('click', () => setTab(btn.dataset.tab))
+  );
+
+  /* ----- mostrar/ocultar senha ----- */
   toggleBtn.addEventListener('click', () => {
-    const type = passInput.getAttribute('type') === 'password' ? 'text' : 'password';
-    passInput.setAttribute('type', type);
-    toggleBtn.textContent = type === 'password' ? '👁' : '🙈';
+    const hidden = passInput.getAttribute('type') === 'password';
+    passInput.setAttribute('type', hidden ? 'text' : 'password');
+    toggleBtn.textContent = hidden ? '🙈' : '👁';
   });
 
-  const showError = (msg) => {
-    errEl.textContent = msg;
-    errEl.classList.remove('hidden');
-    emailInput.closest('.form-group').querySelector('.form-input')?.classList.add('input-error');
+  /* ----- perfis existentes ----- */
+  const renderProfiles = () => {
+    const accounts = AppState.getAccounts();
+    const box = $('profiles-box');
+    const list = $('profiles-list');
+
+    if (!accounts.length) { box.classList.add('hidden'); return; }
+
+    box.classList.remove('hidden');
+    list.innerHTML = '';
+
+    accounts.forEach(acc => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'profile-chip';
+      chip.dataset.name = acc.name;
+      chip.title = acc.passHash ? 'Protegida por senha' : 'Sem senha — entra com um clique';
+
+      const avatar = document.createElement('span');
+      avatar.className = 'profile-avatar';
+      avatar.textContent = acc.name[0].toUpperCase();
+
+      const label = document.createElement('span');
+      label.textContent = acc.name + (acc.passHash ? ' 🔒' : '');
+
+      chip.append(avatar, label);
+      list.appendChild(chip);
+    });
   };
 
-  const clearError = () => {
-    errEl.classList.add('hidden');
+  $('profiles-list').addEventListener('click', (e) => {
+    const chip = e.target.closest('.profile-chip');
+    if (!chip) return;
+    idInput.value = chip.dataset.name;
+    hideError(loginError);
+    submitLogin();
+  });
+
+  /* ----- sessão ----- */
+  const startSession = (user) => {
+    AppState.saveUser(user);
+    UI.showToast(`Bem-vindo, ${user.name}!`, 'success');
+    setTimeout(() => { window.location.href = user.role === 'admin' ? 'config.html' : 'index.html'; }, 600);
   };
 
-  [emailInput, passInput].forEach(el => el.addEventListener('input', clearError));
+  /* ----- entrar ----- */
+  async function submitLogin() {
+    hideError(loginError);
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    clearError();
+    const id = idInput.value.trim();
+    if (!id) { showError(loginError, 'Informe seu nome ou e-mail.'); return; }
 
-    const email = emailInput.value.trim();
-    const pass = passInput.value;
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Entrando...';
 
-    if (!email || !pass) {
-      showError('Preencha todos os campos.');
+    const result = await AppState.authenticate(id, passInput.value);
+
+    if (result.ok) {
+      startSession(result.user);
       return;
     }
 
-    submitBtn.textContent = 'Entrando...';
-    submitBtn.disabled = true;
+    showError(loginError, result.error);
+    if (result.needsPassword) passInput.focus();
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'Entrar';
+  }
 
-    setTimeout(() => {
-      let user = null;
-      if (email === ADMIN.email && pass === ADMIN.password) user = ADMIN;
-      else if (email === DEMO.email && pass === DEMO.password) user = DEMO;
+  loginForm.addEventListener('submit', (e) => { e.preventDefault(); submitLogin(); });
+  [idInput, passInput].forEach(el => el.addEventListener('input', () => hideError(loginError)));
 
-      if (user) {
-        AppState.saveUser(user);
-        UI.showToast(`Bem-vindo, ${user.name}!`, 'success');
-        setTimeout(() => {
-          window.location.href = user.role === 'admin' ? 'config.html' : 'index.html';
-        }, 700);
-      } else {
-        showError('E-mail ou senha incorretos.');
-        submitBtn.textContent = 'Entrar';
-        submitBtn.disabled = false;
-      }
-    }, 600);
-  });
+  /* ----- criar conta ----- */
+  signupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideError(signupError);
 
-  document.querySelectorAll('.demo-hint').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const type = btn.dataset.type;
-      if (type === 'admin') {
-        emailInput.value = ADMIN.email;
-        passInput.value = ADMIN.password;
-      } else {
-        emailInput.value = DEMO.email;
-        passInput.value = DEMO.password;
-      }
-      clearError();
+    signupBtn.disabled = true;
+    signupBtn.textContent = 'Criando...';
+
+    const result = await AppState.createAccount({
+      name: nameInput.value,
+      email: emailInput.value,
+      password: signupPass.value
     });
+
+    if (result.ok) {
+      startSession(result.user);
+      return;
+    }
+
+    showError(signupError, result.error);
+    signupBtn.disabled = false;
+    signupBtn.textContent = 'Criar conta e entrar';
   });
+
+  [nameInput, emailInput, signupPass].forEach(el => el.addEventListener('input', () => hideError(signupError)));
+
+  /* ----- atalho da conta admin de demonstração ----- */
+  $('fill-admin').addEventListener('click', () => {
+    setTab('login');
+    idInput.value = 'admin@streamflix.com';
+    passInput.value = 'admin123';
+    hideError(loginError);
+  });
+
+  renderProfiles();
+  idInput.focus();
 });

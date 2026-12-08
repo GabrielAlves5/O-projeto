@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StreamFlix — Meu Perfil</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme.js"></script>
+  <script>try{if(!localStorage.getItem("streamflix_user"))location.replace("login.html")}catch(e){}</script>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">STREAMFLIX</a>
+  <div class="nav-links">
+    <a href="index.html">Início</a>
+    <a href="explorar.html">Explorar</a>
+    <a href="perfil.html">Perfil</a>
+    <a href="sobre.html">Sobre</a>
+  </div>
+  <div class="nav-right" id="nav-right"></div>
+</nav>
+
+<main class="perfil-page">
+  <h1>Meu Perfil</h1>
+  <p class="perfil-sub">Altere seu nome e as cores do site. Tudo fica salvo apenas neste navegador.</p>
+
+  <!-- NOME -->
+  <section class="perfil-card">
+    <h2>Perfil</h2>
+    <p class="perfil-hint">Seus favoritos e o que você está assistindo continuam salvos ao trocar o nome.</p>
+
+    <div class="perfil-identity">
+      <div class="perfil-avatar" id="perfil-avatar">?</div>
+      <div class="perfil-meta" id="perfil-meta"></div>
+    </div>
+
+    <form id="name-form" novalidate>
+      <div class="perfil-row">
+        <div class="form-group">
+          <label class="form-label" for="perfil-name">Nome</label>
+          <input type="text" id="perfil-name" class="form-input" maxlength="30" autocomplete="nickname">
+        </div>
+        <button class="btn btn-primary" type="submit">Salvar nome</button>
+      </div>
+      <p id="name-error" class="error-msg hidden" style="margin-top:10px"></p>
+    </form>
+  </section>
+
+  <!-- CORES -->
+  <section class="perfil-card">
+    <h2>Cores do site</h2>
+    <p class="perfil-hint">Digite um código hexadecimal (ex.: #e50914) ou escolha no seletor. A prévia é imediata; clique em <strong>Salvar cores</strong> para manter.</p>
+
+    <div class="preset-list" id="preset-list"></div>
+
+    <div class="color-grid">
+      <div class="color-field">
+        <label for="hex-accent">DESTAQUE <span class="optional">(botões, links, ranking)</span></label>
+        <div class="color-inputs">
+          <input type="color" id="pick-accent" aria-label="Escolher cor de destaque">
+          <input type="text" id="hex-accent" class="form-input" maxlength="7" spellcheck="false" placeholder="#e50914">
+        </div>
+      </div>
+
+      <div class="color-field">
+        <label for="hex-bg">FUNDO</label>
+        <div class="color-inputs">
+          <input type="color" id="pick-bg" aria-label="Escolher cor de fundo">
+          <input type="text" id="hex-bg" class="form-input" maxlength="7" spellcheck="false" placeholder="#0a0a0f">
+        </div>
+      </div>
+
+      <div class="color-field">
+        <label for="hex-text">TEXTO</label>
+        <div class="color-inputs">
+          <input type="color" id="pick-text" aria-label="Escolher cor do texto">
+          <input type="text" id="hex-text" class="form-input" maxlength="7" spellcheck="false" placeholder="#f0f0f5">
+        </div>
+      </div>
+    </div>
+
+    <p id="color-error" class="error-msg hidden" style="margin-bottom:14px"></p>
+
+    <div class="perfil-actions">
+      <button class="btn btn-primary" id="save-colors" type="button">Salvar cores</button>
+      <button class="btn btn-ghost" id="reset-colors" type="button">Restaurar padrão</button>
+    </div>
+  </section>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/perfil.js"></script>
+</body>
+</html>

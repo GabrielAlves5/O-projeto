@@ -3,70 +3,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StreamFlix — Login</title>
+  <title>StreamFlix — Entrar</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme.js"></script>
 </head>
 <body>
 
 <nav>
-  <a href="index.html" class="nav-logo">STREAMFLIX</a>
-  <div class="nav-links">
-    <a href="index.html">Início</a>
-    <a href="explorar.html">Explorar</a>
-    <a href="trending.html">Em Alta</a>
-    <a href="sobre.html">Sobre</a>
-  </div>
+  <a href="login.html" class="nav-logo">STREAMFLIX</a>
   <div class="nav-right" id="nav-right"></div>
 </nav>
 
 <div class="login-page">
   <div class="login-card">
     <div class="login-logo">STREAMFLIX</div>
-    <p class="login-subtitle">Acesse sua conta para continuar</p>
+    <p class="login-subtitle" id="login-subtitle">Entre ou crie uma conta para continuar</p>
 
-    <form id="login-form">
-      <div class="form-group">
-        <label class="form-label" for="login-email">E-mail</label>
-        <input
-          type="email"
-          id="login-email"
-          class="form-input"
-          placeholder="seu@email.com"
-          autocomplete="email"
-        >
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab active" id="tab-login" type="button" role="tab" data-tab="login">Entrar</button>
+      <button class="auth-tab" id="tab-signup" type="button" role="tab" data-tab="signup">Criar conta</button>
+    </div>
+
+    <!-- ENTRAR -->
+    <form id="login-form" novalidate>
+      <div id="profiles-box" class="profiles-box hidden">
+        <div class="profiles-label">Contas neste dispositivo</div>
+        <div id="profiles-list" class="profiles-list"></div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="login-pass">Senha</label>
+        <label class="form-label" for="login-id">Nome ou e-mail</label>
+        <input type="text" id="login-id" class="form-input" placeholder="Seu nome ou e-mail" autocomplete="username">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="login-pass">Senha <span class="optional">(só se a conta tiver)</span></label>
         <div style="position:relative">
-          <input
-            type="password"
-            id="login-pass"
-            class="form-input"
-            placeholder="••••••••"
-            autocomplete="current-password"
-            style="padding-right:44px"
-          >
-          <button id="toggle-pass" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;font-size:16px;color:var(--text-muted);" type="button">👁</button>
+          <input type="password" id="login-pass" class="form-input" placeholder="••••••••" autocomplete="current-password" style="padding-right:44px">
+          <button id="toggle-pass" class="toggle-pass" type="button" aria-label="Mostrar senha">👁</button>
         </div>
-      </form>
+      </div>
 
       <p id="login-error" class="error-msg hidden"></p>
 
-      <button id="login-submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px;">Entrar</button>
-    </div>
+      <button id="login-submit" class="btn btn-primary" type="submit" style="width:100%;justify-content:center;margin-top:8px;">Entrar</button>
+    </form>
 
-    <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--border);">
-      <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-bottom:12px;">Credenciais de demonstração:</p>
-      <div style="display:flex;gap:8px;">
-        <button class="btn btn-ghost btn-sm demo-hint" data-type="admin" style="flex:1;justify-content:center;font-size:12px;">
-          ★ Admin
-        </button>
-        <button class="btn btn-ghost btn-sm demo-hint" data-type="demo" style="flex:1;justify-content:center;font-size:12px;">
-          👤 Demo
-        </button>
+    <!-- CRIAR CONTA -->
+    <form id="signup-form" class="hidden" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="signup-name">Nome</label>
+        <input type="text" id="signup-name" class="form-input" placeholder="Como quer ser chamado?" autocomplete="nickname" maxlength="30">
       </div>
-      <p style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:8px;">Clique para preencher automaticamente</p>
+
+      <div class="form-group">
+        <label class="form-label" for="signup-email">E-mail <span class="optional">(opcional)</span></label>
+        <input type="email" id="signup-email" class="form-input" placeholder="seu@email.com" autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="signup-pass">Senha <span class="optional">(opcional)</span></label>
+        <input type="password" id="signup-pass" class="form-input" placeholder="Mínimo de 4 caracteres" autocomplete="new-password">
+      </div>
+
+      <p id="signup-error" class="error-msg hidden"></p>
+
+      <button id="signup-submit" class="btn btn-primary" type="submit" style="width:100%;justify-content:center;margin-top:8px;">Criar conta e entrar</button>
+      <p class="login-note">A conta fica salva apenas neste navegador. Sem e-mail e sem senha você entra só com o nome.</p>
+    </form>
+
+    <div class="login-admin-hint">
+      <button class="btn btn-ghost btn-sm" id="fill-admin" type="button" style="width:100%;justify-content:center;font-size:12px;">★ Preencher conta Admin de demonstração</button>
     </div>
   </div>
 </div>

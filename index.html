@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StreamFlix — Início</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme.js"></script>
+  <script>try{if(!localStorage.getItem("streamflix_user"))location.replace("login.html")}catch(e){}</script>
 </head>
 <body>
 
@@ -13,12 +15,10 @@
   <div class="nav-links">
     <a href="index.html">Início</a>
     <a href="explorar.html">Explorar</a>
-    <a href="trending.html">Em Alta</a>
+    <a href="perfil.html">Perfil</a>
     <a href="sobre.html">Sobre</a>
   </div>
-  <div class="nav-right" id="nav-right">
-    <a href="login.html" class="btn btn-primary btn-sm">Entrar</a>
-  </div>
+  <div class="nav-right" id="nav-right"></div>
 </nav>
 
 <main class="page">
@@ -40,36 +40,39 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section" id="continue-section">
     <div class="section-header">
       <h2 class="section-title">Continuar Assistindo</h2>
-      <a href="explorar.html" class="section-more">Ver tudo →</a>
     </div>
-    <div class="cards-row" id="continue-row"></div>
+    <div class="carousel">
+      <button class="carousel-btn prev" type="button" aria-label="Anterior">‹</button>
+      <div class="cards-row" id="continue-row"></div>
+      <button class="carousel-btn next" type="button" aria-label="Próximo">›</button>
+    </div>
   </section>
 
-  <section class="section">
+  <section class="section" id="favorites-section">
     <div class="section-header">
-      <h2 class="section-title">Séries</h2>
-      <a href="explorar.html" class="section-more">Ver tudo →</a>
+      <h2 class="section-title">Minha Lista</h2>
+      <a href="explorar.html" class="section-more">Explorar →</a>
     </div>
-    <div class="cards-row" id="series-row"></div>
+    <div class="carousel">
+      <button class="carousel-btn prev" type="button" aria-label="Anterior">‹</button>
+      <div class="cards-row" id="favorites-row"></div>
+      <button class="carousel-btn next" type="button" aria-label="Próximo">›</button>
+    </div>
   </section>
 
-  <section class="section">
+  <section class="section" id="trending-section" style="padding-bottom: 60px;">
     <div class="section-header">
-      <h2 class="section-title">Filmes</h2>
-      <a href="explorar.html" class="section-more">Ver tudo →</a>
+      <h2 class="section-title">Em Alta</h2>
+      <span class="section-note">Filmes e séries da semana</span>
     </div>
-    <div class="cards-row" id="filmes-row"></div>
-  </section>
-
-  <section class="section" style="padding-bottom: 60px;">
-    <div class="section-header">
-      <h2 class="section-title">Animes & Docs</h2>
-      <a href="explorar.html" class="section-more">Ver tudo →</a>
+    <div class="carousel">
+      <button class="carousel-btn prev" type="button" aria-label="Anterior">‹</button>
+      <div class="cards-row" id="trending-row"></div>
+      <button class="carousel-btn next" type="button" aria-label="Próximo">›</button>
     </div>
-    <div class="cards-row" id="extras-row"></div>
   </section>
 </main>
 
@@ -103,34 +106,6 @@
       <button class="btn btn-primary" id="modal-watch-btn" type="button">▶ Assistir</button>
       <button class="btn btn-ghost" id="modal-fav-btn" type="button">+ Adicionar</button>
     </div>
-  </div>
-</div>
-
-<div class="player-overlay" id="player-modal">
-  <div class="player-box">
-    <div class="player-header">
-      <div class="player-heading">
-        <div class="player-title" id="player-title">Reproduzindo</div>
-        <div class="player-subtitle" id="player-subtitle"></div>
-      </div>
-      <button class="modal-close" id="player-close" type="button">✕</button>
-    </div>
-    <div class="player-frame-wrap">
-      <iframe id="player-frame" src="" title="Player Pomfy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen frameborder="0" scrolling="no" loading="lazy"></iframe>
-    </div>
-    <div class="player-episode-controls hidden" id="player-episode-controls">
-      <div class="form-group">
-        <label class="form-label">Temporada</label>
-        <input type="number" id="player-season" class="form-input" min="1" value="1">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Episódio</label>
-        <input type="number" id="player-episode" class="form-input" min="1" value="1">
-      </div>
-      <button class="btn btn-primary btn-sm" id="player-load-ep" type="button">Carregar</button>
-      <span style="font-size:12px;color:var(--text-muted)">ou use o menu dentro do player ▶</span>
-    </div>
-    <p class="player-error hidden" id="player-error">Não foi possível carregar este conteúdo.</p>
   </div>
 </div>
 

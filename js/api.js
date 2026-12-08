@@ -1,6 +1,6 @@
 /*
-  StreamFlix + TMDB API
-  Arquivo corrigido.
+  StreamFlix + TMDB API (catálogo, busca, temporadas e episódios).
+  A reprodução fica em js/player.js (Vidly).
   Use somente a API Key v3 dentro de TMDB_API_KEY.
 */
 
@@ -9,6 +9,8 @@ console.log("api.js carregou!");
 const TMDB_API_KEY = "53483ee626fe630e76068bf7c4f31b2e";
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const TMDB_IMG_URL = "https://image.tmdb.org/t/p/w500";
+const TMDB_STILL_URL = "https://image.tmdb.org/t/p/w300";
+const TMDB_BACKDROP_URL = "https://image.tmdb.org/t/p/w1280";
 
 const StreamFlixAPI = (() => {
   const hasApiKey = () =>
@@ -79,12 +81,14 @@ const StreamFlixAPI = (() => {
   const normalizeMovie = (movie, index = 0) => ({
     id: 900000000 + Number(movie.id),
     tmdbId: movie.id,
+    mediaType: "movie",
     title: movie.title || movie.original_title || "Sem título",
     type: "filme",
     genre: getGenre(movie.genre_ids),
     year: movie.release_date ? movie.release_date.split("-")[0] : "—",
     rating: movie.vote_average ? Number(movie.vote_average.toFixed(1)) : 0,
     thumb: movie.poster_path ? `${TMDB_IMG_URL}${movie.poster_path}` : "",
+    backdrop: movie.backdrop_path ? `${TMDB_BACKDROP_URL}${movie.backdrop_path}` : "",
     desc: movie.overview || "Sinopse não disponível em português.",
     featured: index === 0,
     source: "tmdb"
@@ -93,12 +97,14 @@ const StreamFlixAPI = (() => {
   const normalizeSerie = (serie, index = 0) => ({
     id: 800000000 + Number(serie.id),
     tmdbId: serie.id,
+    mediaType: "tv",
     title: serie.name || serie.original_name || "Sem título",
     type: "serie",
     genre: getGenre(serie.genre_ids),
     year: serie.first_air_date ? serie.first_air_date.split("-")[0] : "—",
     rating: serie.vote_average ? Number(serie.vote_average.toFixed(1)) : 0,
     thumb: serie.poster_path ? `${TMDB_IMG_URL}${serie.poster_path}` : "",
+    backdrop: serie.backdrop_path ? `${TMDB_BACKDROP_URL}${serie.backdrop_path}` : "",
     desc: serie.overview || "Sinopse não disponível em português.",
     featured: index === 0,
     source: "tmdb"
@@ -152,6 +158,84 @@ const StreamFlixAPI = (() => {
       .map(normalizeMovie);
   };
 
+  // Em alta na semana (filmes + séries), na ordem de popularidade da TMDB.
+  const getTrending = async (limit = 20) => {
+    const data = await safeFetch(
+      `${TMDB_BASE_URL}/trending/all/week?api_key=${TMDB_API_KEY}&language=pt-BR`
+    );
+
+    return (data.results || [])
+      .filter(item => item.poster_path && (item.media_type === "movie" || item.media_type === "tv"))
+      .slice(0, limit)
+      .map((item, i) => item.media_type === "tv" ? normalizeSerie(item, i) : normalizeMovie(item, i));
+  };
+
+  // Busca filmes e séries ao mesmo tempo.
+  const searchMulti = async (query) => {
+    if (!query || query.trim().length < 2) return [];
+
+    const data = await safeFetch(
+      `${TMDB_BASE_URL}/search/multi?api_key=${TMDB_API_KEY}&language=pt-BR&query=${encodeURIComponent(query)}&page=1`
+    );
+
+    return (data.results || [])
+      .filter(item => item.poster_path && (item.media_type === "movie" || item.media_type === "tv"))
+      .slice(0, 20)
+      .map(item => item.media_type === "tv" ? normalizeSerie(item) : normalizeMovie(item));
+  };
+
+  /* ---------- Temporadas e episódios (com imagens) ---------- */
+  const seasonsCache = new Map();
+  const episodesCache = new Map();
+
+  const getSeasons = async (tmdbId) => {
+    if (seasonsCache.has(tmdbId)) return seasonsCache.get(tmdbId);
+
+    const data = await safeFetch(
+      `${TMDB_BASE_URL}/tv/${tmdbId}?api_key=${TMDB_API_KEY}&language=pt-BR`
+    );
+
+    let seasons = (data.seasons || []).map(s => ({
+      number: s.season_number,
+      name: s.name || `Temporada ${s.season_number}`,
+      episodeCount: s.episode_count || 0,
+      poster: s.poster_path ? `${TMDB_IMG_URL}${s.poster_path}` : "",
+      year: s.air_date ? s.air_date.split("-")[0] : ""
+    }));
+
+    // Temporada 0 costuma ser "Especiais": só aparece se não houver outra.
+    const regular = seasons.filter(s => s.number > 0);
+    if (regular.length) seasons = regular;
+
+    // Séries sem poster por temporada usam o poster da série.
+    const fallback = data.poster_path ? `${TMDB_IMG_URL}${data.poster_path}` : "";
+    seasons = seasons.map(s => ({ ...s, poster: s.poster || fallback }));
+
+    if (seasons.length) seasonsCache.set(tmdbId, seasons);
+    return seasons;
+  };
+
+  const getEpisodes = async (tmdbId, seasonNumber) => {
+    const key = `${tmdbId}:${seasonNumber}`;
+    if (episodesCache.has(key)) return episodesCache.get(key);
+
+    const data = await safeFetch(
+      `${TMDB_BASE_URL}/tv/${tmdbId}/season/${seasonNumber}?api_key=${TMDB_API_KEY}&language=pt-BR`
+    );
+
+    const episodes = (data.episodes || []).map(ep => ({
+      number: ep.episode_number,
+      name: ep.name || `Episódio ${ep.episode_number}`,
+      overview: ep.overview || "",
+      runtime: ep.runtime || 0,
+      airDate: ep.air_date || "",
+      still: ep.still_path ? `${TMDB_STILL_URL}${ep.still_path}` : ""
+    }));
+
+    if (episodes.length) episodesCache.set(key, episodes);
+    return episodes;
+  };
+
   const getApiCatalog = async () => {
     const [popularMovies, trendingMovies, popularSeries] = await Promise.all([
       getPopularMovies(),
@@ -185,6 +269,10 @@ const StreamFlixAPI = (() => {
     getTrendingMovies,
     getPopularSeries,
     searchMovies,
+    searchMulti,
+    getTrending,
+    getSeasons,
+    getEpisodes,
     getApiCatalog,
     getFullCatalog
   };
